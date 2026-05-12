@@ -1,5 +1,5 @@
 
-//import the installed module of express 
+//import the installed module of express
 const express = require("express");
 // import mongoose module
 const mongoose = require("mongoose");
@@ -9,8 +9,8 @@ const server = express();
 const port = 3000;
 
 // Trigger connection to mongoDB thru mongoose
-mongoose.connect("mongodb://localhost:27017/");
-// mongoose.connect("mongodb+srv://admin:admin123@isad-db.re65v.mongodb.net/");
+//mongoose.connect("mongodb://localhost:27017/");
+mongoose.connect("mongodb+srv://admin:admin123@sd2-atienza.nmk2hou.mongodb.net/task-management?appName=SD2-ATIENZA");
 
 let db = mongoose.connection;
 
@@ -24,6 +24,16 @@ db.once("open", () => console.log("MongoDB Atlas Connection Succcess!"));
 
 const taskSchema = new mongoose.Schema({
     name: String,
+    description: String,
+    isActive: {
+        type: Boolean,
+        default: true
+    },
+    dateAdded: {
+        type: Date,
+        default: Date.now
+    },
+    dateCompleted: Date,
     status: {
         type: String,
         default: "pending"
@@ -52,11 +62,16 @@ server.get("/error", (req, res) => {
 server.post("/tasks/add", (req, res) => {
 
     Task.findOne({name: req.body.name}).then((result) => {
-        if(result.name != null && result.name == req.body.name){
+        if(result && result.name === req.body.name){
             res.send("Duplicate found. This task cannot be added!");
         }else{
             let newTask = new Task({
-                name: req.body.name
+                name: req.body.name,
+                description: req.body.description,
+                isActive: req.body.isActive,
+                dateAdded: req.body.dateAdded,
+                dateCompleted: req.body.dateCompleted,
+                status: req.body.status
             });
 
             newTask.save().then((savedTask, saveErr) => {
@@ -70,6 +85,58 @@ server.post("/tasks/add", (req, res) => {
                     });
                 }
             })
+        }
+    })
+});
+
+server.post("/tasks/edit/:taskId", (req, res) => {
+
+    Task.findOne({_id: req.params.taskId}).then((result) => {
+        if(result != null){
+            result.name = req.body.name;
+            result.description = req.body.description;
+            result.isActive = req.body.isActive;
+            result.dateAdded = req.body.dateAdded;
+            result.dateCompleted = req.body.dateCompleted;
+            result.status = req.body.status;
+
+            result.save().then((savedTask, saveErr) => {
+                if(saveErr){
+                    res.send("There is an error updating the task.");
+                }else{
+                    res.status(200).send({
+                        code: 200,
+                        message: "Task is now updated!",
+                        data: savedTask
+                    });
+                }
+            })
+        }else{
+            res.send("Task not found.");
+        }
+    })
+});
+
+server.post("/tasks/:taskid/mark-complete", (req, res) => {
+
+    Task.findOne({_id: req.params.taskid}).then((result) => {
+        if(result != null){
+            result.dateCompleted = new Date();
+            result.status = "complete";
+
+            result.save().then((savedTask, saveErr) => {
+                if(saveErr){
+                    res.send("There is an error updating the task.");
+                }else{
+                    res.status(200).send({
+                        code: 200,
+                        message: "Task is now marked complete!",
+                        data: savedTask
+                    });
+                }
+            })
+        }else{
+            res.send("Task not found.");
         }
     })
 });
