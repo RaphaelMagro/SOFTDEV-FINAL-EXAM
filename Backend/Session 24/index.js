@@ -9,7 +9,7 @@ const port = 3000;
 
 // Trigger connection to mongoDB thru mongoose
 //mongoose.connect("mongodb://localhost:27017/");
-mongoose.connect("mongodb://admin:admin123@ac-q29g0xc-shard-00-00.nmk2hou.mongodb.net:27017,ac-q29g0xc-shard-00-01.nmk2hou.mongodb.net:27017,ac-q29g0xc-shard-00-02.nmk2hou.mongodb.net:27017/inventory-management?ssl=true&replicaSet=atlas-onhcda-shard-0&authSource=admin&appName=SD2-ATIENZA");
+mongoose.connect("mongodb+srv://admin:admin123@sd2-magro.c2mcooq.mongodb.net/inventory-management?appName=SD2-MAGRO");
 
 let db = mongoose.connection;
 
@@ -80,6 +80,14 @@ server.get("/error", (req, res) => {
 });
 
 server.post("/inventory/add", (req, res) => {
+    // Validate required fields
+    if(!req.body.name || !req.body.description){
+        res.status(400).send({
+            code: 400,
+            message: "Missing required fields: name and description are mandatory"
+        });
+        return;
+    }
 
     Inventory.findOne({name: req.body.name}).then((result) => {
         if(result && result.name === req.body.name){
@@ -88,12 +96,12 @@ server.post("/inventory/add", (req, res) => {
             let newItem = new Inventory({
                 name: req.body.name,
                 description: req.body.description,
-                quantity: req.body.quantity,
-                price: req.body.price,
-                isActive: req.body.isActive,
-                dateAdded: req.body.dateAdded,
-                dateUpdated: req.body.dateUpdated,
-                status: req.body.status
+                quantity: req.body.quantity || 0,
+                price: req.body.price || 0,
+                isActive: req.body.isActive !== undefined ? req.body.isActive : true,
+                dateAdded: req.body.dateAdded || new Date(),
+                dateUpdated: req.body.dateUpdated || new Date(),
+                status: req.body.status || "in-stock"
             });
 
             newItem.save().then((savedItem, saveErr) => {
@@ -228,7 +236,48 @@ server.post("/inventory/:itemid/mark-out-of-stock", (req, res) => {
     })
 });
 
+// Get all items in inventory
+server.get("/inventory/all-items", (req, res) => {
+    Inventory.find().then((items) => {
+        if(items != null && items.length > 0){
+            res.status(200).send({
+                code: 200,
+                message: "All inventory items retrieved",
+                data: items
+            });
+        }else{
+            res.status(200).send({
+                code: 200,
+                message: "No items found in inventory",
+                data: []
+            });
+        }
+    }).catch((err) => {
+        res.status(500).send({
+            code: 500,
+            message: "Error fetching inventory items."
+        });
+    })
+});
 
-
+// Delete an item from inventory
+server.delete("/inventory/item-delete/:itemId", (req, res) => {
+    Inventory.deleteOne({_id: req.params.itemId}).then((result) => {
+        if(result.deletedCount > 0){
+            res.status(200).send({
+                code: 200,
+                message: "Item has been deleted successfully!",
+                data: result
+            });
+        }else{
+            res.send("Item not found.");
+        }
+    }).catch((err) => {
+        res.status(500).send({
+            code: 500,
+            message: "Error deleting inventory item."
+        });
+    })
+});
 
 server.listen(port, () => console.log(`Server is now running at port ${port}.`));
